@@ -462,7 +462,7 @@ export const snipePagesEn = {
   orderTrack: {
     title: "Order Status",
     description: "Payment and delivery progress of OVH orders; orders in progress refresh every minute",
-    filter: { all: "All", active: "In progress", unpaid: "Unpaid", delivered: "Delivered", cancelled: "Cancelled" },
+    filter: { all: "All", active: "In progress", unpaid: "Unpaid", delivered: "Delivered", cancelled: "Cancelled / expired" },
     search: "Search order ID or product",
     empty: "No recent orders on this account",
     emptyFiltered: "No orders match",
@@ -579,6 +579,10 @@ export const snipePagesEn = {
       m: "{{m}}m",
     },
     st: {
+      expired: {
+        label: "Expired unpaid",
+        title: "The payment deadline passed without payment, so the order lapsed; place a new order if you still need it",
+      },
       notPaid: {
         label: "Awaiting payment",
         title: "Order created, not yet paid; it expires if unpaid when the countdown ends",
@@ -631,7 +635,8 @@ export const snipePagesEn = {
       totalServers: "Total servers",
       available: "Available",
       viewServers: "View servers",
-      purchaseSuccess: "Ordered (awaiting payment)",
+      purchaseSuccess: "Ordered",
+      unpaidNow: "{{n}} awaiting payment",
       wonCount: "{{n}} won",
       purchaseFailed: "Failed orders",
       viewHistory: "View history",

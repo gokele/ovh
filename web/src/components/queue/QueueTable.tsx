@@ -8,7 +8,7 @@ import { AccountChip } from "@/components/common/AccountChip";
 import { OrderTrackingButton } from "@/components/account/OrderTrackingButton";
 import { TimingChip } from "@/components/common/TimingChip";
 import { OrderDurationLabel } from "@/components/queue/OrderDurationField";
-import { describeOptionCodes } from "@/lib/option-groups";
+import { describeOptionCodes, describeOptionCodesShort } from "@/lib/option-groups";
 import { fmtDateTime } from "@/i18n/format";
 import { useSetQueueAutoPay, useUpdateQueueBundle, type PurchaseTiming, type QueueItem } from "@/hooks/use-queue";
 import { useConfirm } from "@/components/common/ConfirmDialog";
@@ -23,6 +23,7 @@ import { useServers } from "@/hooks/use-servers";
 import { useAccounts, useDefaultAccount } from "@/hooks/use-accounts";
 import { fqnMatchesOption, useAvailabilityByEndpoints, variantDcStatus, variantsForPlan } from "@/hooks/use-availability";
 import { isOrderable } from "@/lib/availability";
+import { stockPlanName } from "@/lib/stock-plans";
 import { apiDatacenterCode } from "@/lib/datacenters";
 import { endpointRegion } from "@/lib/ovh-regions";
 
@@ -809,10 +810,10 @@ function OrderTableRow({ bundle, name, stock, rowProps, onGroupAction, busy, onO
           {rep.autoPay && <Chip tone="warning">{t("queue.autoPayChip")}</Chip>}
           {rep.preorder && <Chip tone="info">{t("queue.preorderBadge")}</Chip>}
         </div>
-        <div className="mt-0.5 text-[12px] text-muted-foreground truncate" title={rep.options?.join("\n")}>
+        <div className="mt-0.5 text-[12px] leading-snug text-muted-foreground line-clamp-2 break-words" title={rep.options && rep.options.length > 0 ? describeOptionCodes(rep.options) : undefined}>
           <OrderDurationLabel value={rep.duration} />
           {" · "}
-          {rep.options && rep.options.length > 0 ? describeOptionCodes(rep.options) : t("history.defaultOptions")}
+          {rep.options && rep.options.length > 0 ? describeOptionCodesShort(rep.options) : t("history.defaultOptions")}
         </div>
         <div className="sm:hidden mt-1.5 flex flex-wrap items-center gap-1.5">
           {dcPills}
@@ -1190,6 +1191,8 @@ export function QueueTable({
     }
     return m;
   }, [catalog.data, items]);
+  // 目录里找不到(例如别的账户、别的区的型号)时按型号代码推出商品名,避免同一类机器有的显示名字、有的显示代码
+  const nameOf = (code: string) => names.get(code) || stockPlanName(code) || undefined;
   // 按任务 ID 记住打开的是哪一单:切换自动付款会改变合并键,弹窗不能因此关掉
   const [openId, setOpenId] = useState<string | null>(null);
   const openBundle = openId ? bundles.find((b) => b.items.some((i) => i.id === openId)) || null : null;
@@ -1228,7 +1231,7 @@ export function QueueTable({
         </thead>
         <tbody className="divide-y divide-border/70">
           {shown.map((b) => (
-            <OrderTableRow key={b.key} bundle={b} name={names.get(b.items[0].planCode)} stock={stockOf(b)} rowProps={rowProps} onGroupAction={onGroupAction} busy={busy} onOpen={() => setOpenId(b.items[0].id)} onEdit={onBundleEdit} onDelete={onBundleDelete} />
+            <OrderTableRow key={b.key} bundle={b} name={nameOf(b.items[0].planCode)} stock={stockOf(b)} rowProps={rowProps} onGroupAction={onGroupAction} busy={busy} onOpen={() => setOpenId(b.items[0].id)} onEdit={onBundleEdit} onDelete={onBundleDelete} />
           ))}
         </tbody>
       </table>
@@ -1270,7 +1273,7 @@ export function QueueTable({
       </div>
       <OrderDetailDialog
         bundle={openBundle}
-        name={openBundle ? names.get(openBundle.items[0].planCode) : undefined}
+        name={openBundle ? nameOf(openBundle.items[0].planCode) : undefined}
         rowProps={rowProps}
         onGroupAction={onGroupAction}
         onBundleDelete={onBundleDelete}

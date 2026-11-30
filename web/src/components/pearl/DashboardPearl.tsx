@@ -16,6 +16,10 @@ import { AccountChip } from "@/components/common/AccountChip";
 import { EmptyState } from "@/components/common/EmptyState";
 import { DashboardArt } from "@/components/illustrations/DashboardArt";
 import { cn } from "@/lib/utils";
+import { useServers } from "@/hooks/use-servers";
+import { useAvailability } from "@/hooks/use-availability";
+import { mergeStockPlans, stockPlanName } from "@/lib/stock-plans";
+import type { PurchaseHistory } from "@/hooks/use-history";
 
 /**
  * 仪表盘:
@@ -220,6 +224,15 @@ const ORDER_VALIDITY_MS = 15 * 24 * 60 * 60 * 1000;
  * 待付款订单:抢到但还没付款的订单会在到期后作废,这是最不能错过的一件事。
  * 直接在仪表盘列出来并提供「支付」(与抢购历史同一套预检 + 确认流程);没有待付款订单时不显示。
  */
+/** 还能付款的订单:已下单、待付款(或状态未读到)、未过付款期限。与抢购历史的「待付款」口径一致。 */
+function payableUnpaid(history: PurchaseHistory[] | undefined, now: number) {
+  return (history || [])
+    .filter((h) => h.status === "success" && Number(h.orderId) > 0 && !!h.accountId && (!h.orderStatus || h.orderStatus === "notPaid"))
+    .map((h) => ({ h, left: (h.expirationTime ? new Date(h.expirationTime).getTime() : new Date(h.purchaseTime).getTime() + ORDER_VALIDITY_MS) - now }))
+    .filter((r) => r.left > 0)
+    .sort((a, b) => a.left - b.left);
+}
+
 function UnpaidOrders() {
   const { t } = useTranslation();
   const history = useHistory();
@@ -228,11 +241,7 @@ function UnpaidOrders() {
     const id = window.setInterval(() => setNow(Date.now()), 60_000);
     return () => window.clearInterval(id);
   }, []);
-  const rows = (history.data || [])
-    .filter((h) => h.status === "success" && Number(h.orderId) > 0 && !!h.accountId && (!h.orderStatus || h.orderStatus === "notPaid"))
-    .map((h) => ({ h, left: (h.expirationTime ? new Date(h.expirationTime).getTime() : new Date(h.purchaseTime).getTime() + ORDER_VALIDITY_MS) - now }))
-    .filter((r) => r.left > 0)
-    .sort((a, b) => a.left - b.left);
+  const rows = payableUnpaid(history.data, now);
   if (rows.length === 0) return null;
   const fmtLeft = (ms: number) => {
     const m = Math.floor(ms / 60_000);
@@ -296,6 +305,13 @@ export function DashboardPearl() {
   const update = useUpdateCheck();
 
   const s = stats.data;
+  // 待付款 = 现在还能付款的单(与抢购历史同一口径),不是所有下单成功的
+  const history = useHistory();
+  const unpaidNow = payableUnpaid(history.data, Date.now()).length;
+  // 型号数与服务器列表同一口径:目录型号 + 库存里出现的预上架型号
+  const servers = useServers();
+  const avail = useAvailability();
+  const modelCount = servers.data ? mergeStockPlans(servers.data, avail.data).length : s?.totalServers;
   const unknown = stats.isError || stats.isPending;
   const num = (v: number | undefined) => (stats.isPending ? "…" : stats.isError || v === undefined ? "—" : <CountUp value={v} />);
   const recentQueue = (queue.data || []).slice(0, 6);
@@ -361,13 +377,21 @@ export function DashboardPearl() {
 
       <div className="bw-stagger grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
         <Kpi tone="brand" icon={<ListChecks className="w-5 h-5" />} label={t("dashboard.kpi.activeQueues")} value={num(s?.activeQueues)} sub={t("dashboard.kpi.viewQueue")} to="/queue" />
-        <Kpi tone="green" icon={<CheckCircle2 className="w-5 h-5" />} label={t("dashboard.kpi.purchaseSuccess")} value={num(s?.purchaseSuccess)} sub={t("dashboard.kpi.viewHistory")} to="/history" emphasis={s?.purchaseSuccess ? "success" : undefined} />
+        <Kpi
+          tone="green"
+          icon={<CheckCircle2 className="w-5 h-5" />}
+          label={t("dashboard.kpi.purchaseSuccess")}
+          value={num(s?.purchaseSuccess)}
+          sub={t("dashboard.kpi.unpaidNow", { n: unpaidNow })}
+          to="/history"
+          emphasis={unpaidNow > 0 ? "success" : undefined}
+        />
         <Kpi tone="red" icon={<XCircle className="w-5 h-5" />} label={t("dashboard.kpi.purchaseFailed")} value={num(s?.purchaseFailed)} sub={t("dashboard.kpi.viewHistory")} to="/history" emphasis={s?.purchaseFailed ? "danger" : undefined} />
         <Kpi
           tone="blue"
           icon={<Server className="w-5 h-5" />}
           label={t("dashboard.kpi.totalServers")}
-          value={num(s?.totalServers)}
+          value={num(modelCount)}
           sub={<>{t("dashboard.kpi.available")} {num(s?.availableServers)}</>}
           to="/servers"
         />
@@ -399,7 +423,7 @@ export function DashboardPearl() {
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="font-mono text-[13px] font-semibold truncate">{q.planCode}</span>
+                      <span className="text-[13px] font-semibold truncate" title={q.planCode}>{q.planName || stockPlanName(q.planCode) || <span className="font-mono">{q.planCode}</span>}</span>
                       <span className="font-mono text-[11px] text-muted-foreground uppercase shrink-0">{q.datacenter}</span>
                     </div>
                   </div>

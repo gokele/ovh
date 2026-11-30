@@ -231,6 +231,19 @@ html.dark[data-skin="pearl"] .app-frame {
   box-shadow: none;
 }
 [data-skin="pearl"] .nav-item { height: 38px; border-radius: 8px; padding: 0 12px; gap: 10px; font-size: 13.5px; font-weight: 500; color: var(--ink-muted); }
+/* 矮屏(桌面 900 高左右)导航放不下:收紧行高与分组间距,让常用项都在一屏内 */
+@media (min-width: 821px) and (max-height: 980px) {
+  [data-skin="pearl"] .nav-item { height: 34px; }
+  [data-skin="pearl"] .nav-group + .nav-group { margin-top: 6px; }
+  [data-skin="pearl"] .nav-group-title { padding: 4px 12px; }
+  [data-skin="pearl"] .rail-nav { padding-bottom: 8px; }
+  [data-skin="pearl"] .rail-foot { padding-top: 6px; padding-bottom: 8px; }
+}
+/* 下面还有项目时底边渐隐,提示可以继续滚动(滚到底就去掉) */
+[data-skin="pearl"] .rail-nav.has-more {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent);
+}
 [data-skin="pearl"] .nav-item svg { color: var(--ink-soft); }
 [data-skin="pearl"] .nav-item.is-active { color: var(--blue-ink); font-weight: 600; }
 [data-skin="pearl"] .nav-item.is-active svg { color: var(--blue); }

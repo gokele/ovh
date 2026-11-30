@@ -89,6 +89,21 @@ export function AppShell() {
 
   // 字体加载/窗口尺寸/滚动宿主变化都会让 rect 漂移,统一交给 ResizeObserver +
   // 字体就绪后补一次(系统字体加载完成前 rect 是错的,这是首帧滑块贴顶的根因)
+  // 导航还能往下滚时加 has-more,底边渐隐提示(矮屏时「详细日志」等会被挡在下面)
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const update = () => nav.classList.toggle("has-more", nav.scrollHeight - nav.scrollTop - nav.clientHeight > 4);
+    update();
+    nav.addEventListener("scroll", update, { passive: true });
+    const ro = new ResizeObserver(update);
+    ro.observe(nav);
+    return () => {
+      nav.removeEventListener("scroll", update);
+      ro.disconnect();
+    };
+  }, []);
+
   useEffect(() => {
     const nav = navRef.current;
     if (!nav) return;

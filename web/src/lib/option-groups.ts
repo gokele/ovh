@@ -215,3 +215,24 @@ export function describeOptionCodes(codes: string[] | undefined): string {
   if (!codes || codes.length === 0) return "";
   return codes.map(describeOptionCode).join(" · ");
 }
+
+/**
+ * 表格里用的短摘要:内存只留容量(128 GB),硬盘、带宽照常。
+ * 完整的「128 GB · DDR4 · ECC · 2400 MHz」太长,窄列里会把真正区分配置的硬盘挤掉;
+ * 完整文字放在 title 里悬停可看。
+ */
+export function describeOptionCodesShort(codes: string[] | undefined): string {
+  if (!codes || codes.length === 0) return "";
+  return codes
+    .map((code) => {
+      const v = code.trim();
+      const shell: ServerOption = { value: v, label: v };
+      if (classifyOption(shell) === "memory") {
+        const m = v.match(/ram-(\d+)g/i);
+        if (m) return `${m[1]} GB`;
+      }
+      return describeOptionCode(v);
+    })
+    .filter(Boolean)
+    .join(" · ");
+}

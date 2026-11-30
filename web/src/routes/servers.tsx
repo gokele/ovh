@@ -533,7 +533,7 @@ function SpecRow({ icon, text }: { icon: React.ReactNode; text: string }) {
   return (
     <div className="flex items-center gap-1.5 min-w-0 text-foreground/80">
       <span className="text-muted-foreground flex-shrink-0">{icon}</span>
-      <span className="truncate" title={text}>{text}</span>
+      <span className="line-clamp-2 break-words leading-snug" title={text}>{text}</span>
     </div>
   );
 }
