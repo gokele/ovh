@@ -12,6 +12,8 @@ export interface OwnedServer {
   name: string;
   commercialRange: string;
   datacenter: string;
+  /** Physical rack reported by the same dedicated-server detail read, not a vRack. */
+  rack?: string;
   state: string;
   status?: string;
   ip: string;

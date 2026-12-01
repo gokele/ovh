@@ -46,6 +46,12 @@ Pausing/deleting a purchase task blocks monitoring from recreating it for the sa
 
 Dedicated server and VPS renewal modes follow each service’s API capabilities, rather than a blanket account-region restriction. Eligible services can switch from automatic to manual renewal while keeping the current period. If capabilities cannot be read, the UI shows them as unknown and OVH validates the submitted change.
 
+## Compare server locations
+
+In **Server Control → Overview**, the datacenter card also shows the physical rack ID. **Compare with another server** compares another dedicated server from the current account: a two-server inventory pairs automatically; larger inventories require a selection. It reuses the existing read-only server details, with no additional OVH requests, permissions, database fields or SSH access.
+
+Only two known matching datacenter IDs and two known rack IDs can establish the same/different rack result. Missing racks, legacy `N/A` values and failed detail reads remain unknown. Different datacenter IDs do not guarantee different cities or campuses, and different racks in one datacenter are not an off-site backup. A physical rack is not the vRack networking product. Privacy mode masks rack IDs and server names inside the comparison dialog.
+
 ## Official live chat
 
 Account → Live chat follows the global account selector and provides dedicated server and VPS support entries. Clicking the button pins the resolved account, reads its customer ID, requests a one-time token via `POST /auth/token`, and immediately opens the official OVH window. Switching accounts or leaving the tab cancels pending authentication and closes the old window. Credentials need `GET /me` and `POST /auth/token` access. Tokens are neither persisted nor cached.

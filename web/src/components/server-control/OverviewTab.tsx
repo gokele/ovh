@@ -1,16 +1,17 @@
-import { Cpu, HardDrive, MemoryStick, MapPin, Globe, Wifi, AlertTriangle, PartyPopper } from "lucide-react";
+import { Cpu, HardDrive, MemoryStick, Globe, Wifi, AlertTriangle, PartyPopper } from "lucide-react";
 import type { OwnedServer } from "@/hooks/use-server-control";
 import { useServerHardware, useServerIps, useServerNetworkInterfaces, useHardwareLottery } from "@/hooks/use-server-control";
 import { useHideIp, maskSensitive } from "@/hooks/use-hide-ip";
 import { Skeleton } from "@/components/common/Skeleton";
 import { PartialNotice, DetailErrorTag } from "@/components/common/PartialNotice";
 import { MrtgTrafficChart } from "./MrtgTrafficChart";
+import { ServerLocationCard } from "./ServerLocationCard";
 import { LotteryConfetti } from "./LotteryConfetti";
 import { LotteryReportPearl } from "@/components/pearl/LotteryReportPearl";
 import { useTranslation } from "react-i18next";
 
 /** 概览 Tab：硬件 + 网络（IP / 接口 / MRTG 流量）。服务信息胶囊条已上提到 ServerTabs 同行 */
-export function OverviewTab({ server }: { server: OwnedServer }) {
+export function OverviewTab({ server, servers, aliases }: { server: OwnedServer; servers: OwnedServer[]; aliases?: Record<string, string> }) {
   const { t } = useTranslation();
   const hw = useServerHardware(server.serviceName);
   const lottery = useHardwareLottery(server.serviceName);
@@ -76,7 +77,7 @@ export function OverviewTab({ server }: { server: OwnedServer }) {
         <InfoCard icon={<Cpu className="w-4 h-4" />} label={t("maint.overview.info.cpu")} value={cpuText} loading={hw.isPending} />
         <InfoCard icon={<MemoryStick className="w-4 h-4" />} label={t("maint.overview.info.mem")} value={memText} loading={hw.isPending} />
         <InfoCard icon={<HardDrive className="w-4 h-4" />} label={t("maint.overview.info.disk")} value={diskText} loading={hw.isPending} />
-        <InfoCard icon={<MapPin className="w-4 h-4" />} label={t("maint.overview.info.dc")} value={(server.datacenter || "—").toUpperCase()} />
+        <ServerLocationCard server={server} servers={servers} aliases={aliases} hidden={hidden} />
       </div>
 
       {/* 网络：IP 列表 + 接口 + MRTG 流量 */}

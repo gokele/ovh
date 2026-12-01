@@ -191,7 +191,8 @@ function ServerControlPage() {
                   />
                 ) : undefined
               }
-              count={servers.length}
+              servers={servers}
+              aliases={aliasesQ.data}
             />
           )}
           <RenameDialog
@@ -282,7 +283,8 @@ function ServerTabs({
   hidden,
   onRename,
   switcher,
-  count,
+  servers,
+  aliases,
 }: {
   server: OwnedServer;
   /** 别名或主机名(已按「隐藏敏感信息」处理) */
@@ -291,7 +293,8 @@ function ServerTabs({
   onRename: () => void;
   /** 多台服务器时的切换列表(点标题弹出);只有一台时为空 */
   switcher?: React.ReactNode;
-  count: number;
+  servers: OwnedServer[];
+  aliases?: Record<string, string>;
 }) {
   const { t } = useTranslation();
   const info = useServerServiceInfo(server.serviceName);
@@ -356,8 +359,8 @@ function ServerTabs({
                       <button
                         type="button"
                         className="min-w-0 -ml-1.5 px-1.5 py-0.5 rounded-lg hover:bg-muted/70 transition-colors text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        aria-label={t("serverList.hero.switch", { n: count })}
-                        title={t("serverList.hero.switch", { n: count })}
+                        aria-label={t("serverList.hero.switch", { n: servers.length })}
+                        title={t("serverList.hero.switch", { n: servers.length })}
                       >
                         {titleNode}
                       </button>
@@ -523,7 +526,7 @@ function ServerTabs({
         </div>
         <div className="px-4 sm:px-6 pb-5">
         <TabsContent value="overview">
-          <OverviewTab server={server} />
+          <OverviewTab server={server} servers={servers} aliases={aliases} />
         </TabsContent>
         <TabsContent value="power">
           <PowerTab server={server} />
