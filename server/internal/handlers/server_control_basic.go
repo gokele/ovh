@@ -174,6 +174,11 @@ func ListMyServers(state *app.State) gin.HandlerFunc {
 				"status":          valueOr(svcInfo, "status", "unknown"),
 				"renewalType":     renewalType,
 			}
+			// The existing dedicated-server detail GET already includes the physical rack.
+			// Leave it absent when unreported; do not substitute a location or expose the raw object.
+			if rack, ok := info["rack"].(string); ok && strings.TrimSpace(rack) != "" {
+				entry["rack"] = rack
+			}
 			if r.svcInfoError != nil {
 				entry["svcInfoError"] = r.svcInfoError.Error()
 			}
