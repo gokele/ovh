@@ -478,7 +478,7 @@ function ServerTabs({
                         checked={!!monitoring.data}
                         disabled={toggleMon.isPending}
                         onCheckedChange={() => void handleToggleMonitoring()}
-                        className="data-[state=checked]:bg-success data-[state=unchecked]:bg-input"
+                        className="data-[state=checked]:bg-success"
                         aria-label={t("serverList.monitor.tip")}
                       />
                       <span className={`text-[13.5px] font-semibold ${monitoring.data ? "text-success" : "text-muted-foreground"}`} title={t("serverList.monitor.tip")}>

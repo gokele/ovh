@@ -461,7 +461,7 @@ function RowMenu({ item, onEdit, onDelete, onBuyAgain }: Pick<QueueRowProps, "it
 
 const PAGE_SIZE = 20;
 
-const SWITCH_CLS = "data-[state=checked]:bg-success data-[state=unchecked]:bg-input";
+const SWITCH_CLS = "data-[state=checked]:bg-success";
 
 /**
  * 行内主操作(参考交易机器人面板):运行 / 暂停用开关,开 = 抢购中,关 = 已暂停,一下切换;
@@ -830,7 +830,8 @@ function OrderTableRow({ bundle, name, stock, rowProps, onGroupAction, busy, onO
         </div>
         {sum.limit ? <div className="mt-1 text-[11.5px] text-muted-foreground">{t("queue.groupLimit", { n: sum.limit })}</div> : null}
       </td>
-      <td className="hidden 2xl:table-cell px-2 py-3"><AccountChip accountId={rep.accountId} /></td>
+      {/* 账户名可能很长(如邮箱):在列内截断,悬停看全名,不再盖住右边的「已下单」 */}
+      <td className="hidden 2xl:table-cell px-2 py-3 max-w-0"><AccountChip accountId={rep.accountId} className="max-w-full" truncate /></td>
       <td className="hidden xl:table-cell px-2 py-3 text-[12.5px] tabular-nums whitespace-nowrap">
         <div>
           <span className={done > 0 ? "text-success font-semibold" : "text-foreground/70 font-medium"}>{done}</span>
@@ -1047,7 +1048,15 @@ function OrderDetailDialog({
   const resumable = items.filter((i) => i.status === "paused" && i.stopReason !== "groupComplete");
   return (
     <Dialog open onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="w-[95vw] sm:max-w-3xl max-h-[88vh] overflow-hidden flex flex-col">
+      <DialogContent
+        className="w-[95vw] sm:max-w-3xl max-h-[88vh] overflow-hidden flex flex-col outline-none focus:outline-none focus-visible:outline-none focus-visible:ring-0"
+        // 打开时焦点放在弹窗本身,不落到第一个控件(自动付款开关)上:
+        // 否则鼠标点开也会显示一个空的方形焦点框。Tab 仍从弹窗内第一个控件开始。
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          (e.currentTarget as HTMLElement | null)?.focus();
+        }}
+      >
         <DialogHeader>
           <DialogTitle className="flex flex-wrap items-baseline gap-2 pr-6">
             {name || <span className="font-mono">{rep.planCode}</span>}
@@ -1222,7 +1231,7 @@ export function QueueTable({
                 <span className="inline-flex items-center gap-1 font-normal text-[11.5px] text-success"><span className="w-1.5 h-1.5 rounded-full bg-success" />{t("queue.bundle.inStock")}</span>
               </span>
             </th>
-            <th className="hidden 2xl:table-cell w-[112px] px-2 py-2 font-medium">{t("queue.table.account")}</th>
+            <th className="hidden 2xl:table-cell w-[176px] px-2 py-2 font-medium">{t("queue.table.account")}</th>
             <th className="hidden xl:table-cell w-[68px] px-2 py-2 font-medium">{t("queue.table.progress")}</th>
             <th className="hidden sm:table-cell w-[124px] px-2 py-2 font-medium">{t("queue.table.status")}</th>
             <th className="w-[56px] sm:w-[60px] px-2 py-2 font-medium">{t("queue.table.switch")}</th>

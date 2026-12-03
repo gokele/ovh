@@ -34,6 +34,7 @@ export const zh = {
       instances: "实例",
       system: "系统",
     },
+    tab: { servers: "服务器列表", queue: "抢购队列", monitor: "服务器监控" },
     dashboard: "仪表盘",
     servers: "服务器列表",
     serversShort: "服务器",

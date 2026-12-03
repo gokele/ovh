@@ -1344,3 +1344,27 @@ test("short option summary keeps disks but shortens memory (#17)", async () => {
   assert.ok(short.includes("2× 4TB HDD") && short.includes("2× 500GB NVMe"), short);
   assert.ok(describeOptionCodes(codes).length > short.length);
 });
+
+test("an unchecked switch uses a track dark enough to see on light panels (#18)", async () => {
+  const { Switch } = await server.ssrLoadModule("/src/components/ui/switch.tsx");
+  const html = renderToStaticMarkup(createElement(Switch, { checked: false, "aria-label": "x" }));
+  assert.match(html, /data-\[state=unchecked\]:bg-\[#7f8a9e\]/);
+  assert.match(html, /dark:data-\[state=unchecked\]:bg-\[#6b7891\]/);
+  assert.ok(!/data-\[state=unchecked\]:bg-muted\b/.test(html), "the old bg-muted track was nearly invisible");
+});
+
+test("account chip truncates long names only when asked, keeping the zone (#18)", async () => {
+  const { AccountChip } = await server.ssrLoadModule("/src/components/common/AccountChip.tsx");
+  const client = new QueryClient();
+  const name = `averylong${"name".repeat(10)}@example.com`;
+  client.setQueryData(["accounts", "list"], [{ id: "ca", endpoint: "ovh-ca", zone: "CA", name }]);
+  try {
+    const render = (props) => renderToStaticMarkup(createElement(QueryClientProvider, { client }, createElement(AccountChip, { accountId: "ca", ...props })));
+    const cut = render({ truncate: true, className: "max-w-full" });
+    assert.match(cut, new RegExp(`<span class="truncate">${name}</span><span class="shrink-0">· CA</span>`));
+    const whole = render({});
+    assert.ok(whole.includes(`>${name} · CA</span>`), "default keeps the whole label so callers can wrap it");
+  } finally {
+    client.clear();
+  }
+});

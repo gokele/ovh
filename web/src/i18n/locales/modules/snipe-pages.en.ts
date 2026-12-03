@@ -636,7 +636,7 @@ export const snipePagesEn = {
       available: "Available",
       viewServers: "View servers",
       purchaseSuccess: "Ordered",
-      unpaidNow: "{{n}} awaiting payment",
+      unpaidNow: "{{n}} unpaid",
       wonCount: "{{n}} won",
       purchaseFailed: "Failed orders",
       viewHistory: "View history",

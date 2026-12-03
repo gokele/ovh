@@ -195,7 +195,7 @@ function MonitorPage() {
                 checked={running}
                 disabled={toggleMonitor.isPending}
                 aria-label={t("monitor.status.switchAria")}
-                className="data-[state=checked]:bg-success data-[state=unchecked]:bg-input"
+                className="data-[state=checked]:bg-success"
                 onCheckedChange={async (on) => {
                   if (!on) {
                     const ok = await confirmAsk({

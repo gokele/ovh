@@ -568,7 +568,7 @@ function HistoryRow({ item, now, onAgain }: { item: PurchaseHistory; now: number
       </td>
       <td className="px-3 py-3 whitespace-nowrap font-mono text-[12px]">{item.datacenter.toUpperCase()}</td>
       {/* 配置列最宽:第一行配置,第二行周期 · 耗时 · 派发 · 等待,整条记录最多两行 */}
-      <td className="px-3 py-3 w-full max-w-0">
+      <td className="px-3 py-3 w-full max-w-0 min-w-[15rem]">
         <div className="line-clamp-2 break-words text-[12px] leading-snug text-foreground/80" title={item.options && item.options.length > 0 ? describeOptionCodes(item.options) : undefined}>
           {item.options && item.options.length > 0 ? describeOptionCodesShort(item.options) : t("history.defaultOptions")}
         </div>
@@ -666,7 +666,8 @@ function HistoryCard({ item, now, onAgain }: { item: PurchaseHistory; now: numbe
 }
 
 /** 历史表格完整显示所需的最小宽度;不足时改用紧凑列表。 */
-const HISTORY_TABLE_MIN_WIDTH = 940;
+// 配置列至少 15rem,其余列不换行:容器窄于这个宽度时改用卡片,免得配置列被挤到看不见硬盘
+const HISTORY_TABLE_MIN_WIDTH = 1080;
 
 /** 失败原因:点开小卡片看全文,可复制;不再用几秒就消失的提示条 */
 function ErrorDetail({ message, label }: { message: string; label: string }) {

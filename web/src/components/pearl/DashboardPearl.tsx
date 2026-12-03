@@ -73,7 +73,7 @@ function Kpi({
   const body = (
     <div className="flex items-start gap-3">
       <div className="min-w-0 flex-1">
-        <div className={cn("text-[13px] leading-snug line-clamp-2 sm:line-clamp-1 break-words", brand ? "text-white/85" : "text-muted-foreground")} title={label}>{label}</div>
+        <div className={cn("text-[13px] leading-snug truncate", brand ? "text-white/85" : "text-muted-foreground")} title={label}>{label}</div>
         <div
           className={cn(
             "mt-2 text-[28px] leading-8 font-semibold tabular-nums tracking-tight",
@@ -86,16 +86,17 @@ function Kpi({
         {sub && (
           <div
             className={cn(
-              "mt-3 inline-flex items-center gap-1 text-[12px] transition-colors truncate max-w-full",
+              "mt-3 flex items-center gap-1 text-[12px] transition-colors max-w-full min-w-0",
               brand ? "text-white/80 group-hover:text-white" : "text-muted-foreground group-hover:text-primary",
             )}
           >
-            {sub}
+            {/* 省略号只在块级文本上生效:文字单独包一层 truncate,箭头不跟着被裁 */}
+            <span className="truncate min-w-0">{sub}</span>
             {to && <ArrowRight className="w-3 h-3 shrink-0" />}
           </div>
         )}
       </div>
-      <span className={cn("hidden min-[360px]:flex w-9 h-9 sm:w-11 sm:h-11 rounded-full items-center justify-center shrink-0 [&_svg]:w-4 [&_svg]:h-4 sm:[&_svg]:w-5 sm:[&_svg]:h-5", KPI_TILE[tone])}>{icon}</span>
+      <span className={cn("hidden min-[420px]:flex w-9 h-9 sm:w-11 sm:h-11 rounded-full items-center justify-center shrink-0 [&_svg]:w-4 [&_svg]:h-4 sm:[&_svg]:w-5 sm:[&_svg]:h-5", KPI_TILE[tone])}>{icon}</span>
     </div>
   );
   return (
@@ -132,12 +133,13 @@ function StatusLine({
   unknown?: boolean;
 }) {
   return (
-    <div className="flex items-center gap-3 py-2.5">
+    // 卡片窄时(英文 1024 宽)标签保持完整,状态徽标换到下一行靠右,不把标签挤成半个词
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
       <span className="w-8 h-8 rounded-lg bg-muted flex items-center justify-center text-muted-foreground shrink-0">{icon}</span>
-      <span className="flex-1 min-w-0 text-[13px] truncate">{label}</span>
+      <span className="flex-1 min-w-[7.5rem] text-[13px] leading-snug">{label}</span>
       <span
         className={cn(
-          "inline-flex items-center gap-1.5 h-6 px-2 rounded-full text-[11.5px] whitespace-nowrap",
+          "ml-auto inline-flex items-center gap-1.5 h-6 px-2 rounded-full text-[11.5px] whitespace-nowrap",
           unknown ? "bg-muted text-muted-foreground" : on ? "bg-success/10 text-success" : "bg-warning/[.12] text-warning",
         )}
       >
@@ -423,11 +425,12 @@ export function DashboardPearl() {
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="text-[13px] font-semibold truncate" title={q.planCode}>{q.planName || stockPlanName(q.planCode) || <span className="font-mono">{q.planCode}</span>}</span>
+                      <span className="text-[13px] font-semibold truncate shrink-0 max-w-full" title={q.planCode}>{q.planName || stockPlanName(q.planCode) || <span className="font-mono">{q.planCode}</span>}</span>
                       <span className="font-mono text-[11px] text-muted-foreground uppercase shrink-0">{q.datacenter}</span>
                     </div>
                   </div>
-                  <AccountChip accountId={q.accountId} className="hidden sm:inline-flex" />
+                  {/* 账户名太长时截断,不挤掉型号名 */}
+                  <AccountChip accountId={q.accountId} className="hidden sm:inline-flex max-w-[40%]" truncate />
                   <span className="inline-flex items-center gap-1.5 h-6 px-2 rounded-full bg-muted/70 text-[11.5px] text-muted-foreground whitespace-nowrap">
                     <StatusDot tone={QUEUE_TONE[q.status] ?? "muted"} size="xs" pulse={q.status === "running"} />
                     {t(`queue.status.${q.status}`, { defaultValue: q.status })}

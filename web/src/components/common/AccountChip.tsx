@@ -12,7 +12,8 @@ import { cn } from "@/lib/utils";
  *  以前一律渲染成"未知账户 / 账户 xxx 不存在",等于拿一次网络抖动去宣判用户的账户
  *  被删了 —— 用户会跑去设置页重建账户,或者以为历史记录脏了,两种都是被我们骗的。
  */
-export function AccountChip({ accountId, className }: { accountId: string; className?: string }) {
+/** truncate:列宽有限时截断名字(保留区标,悬停 title 看全名);默认整段显示,由调用方决定换行 */
+export function AccountChip({ accountId, className, truncate = false }: { accountId: string; className?: string; truncate?: boolean }) {
   const { data: accounts, isPending, isError, error } = useAccounts();
   const { t } = useTranslation();
   const acc = findAccountByID(accounts, accountId);
@@ -64,13 +65,20 @@ export function AccountChip({ accountId, className }: { accountId: string; class
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10.5px] font-medium whitespace-nowrap",
+        "inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10.5px] font-medium whitespace-nowrap min-w-0",
         accountChipColor(acc.zone),
         className
       )}
       title={t("commons.accountChip.knownTitle", { name: acc.name, zone: acc.zone, endpoint: acc.endpoint })}
     >
-      {acc.name} · {acc.zone}
+      {truncate ? (
+        <>
+          <span className="truncate">{acc.name}</span>
+          <span className="shrink-0">· {acc.zone}</span>
+        </>
+      ) : (
+        <>{acc.name} · {acc.zone}</>
+      )}
     </span>
   );
 }

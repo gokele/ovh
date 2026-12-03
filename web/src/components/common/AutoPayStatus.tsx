@@ -92,7 +92,7 @@ export function AutoPayOption({
           id={id}
           checked={checked}
           onCheckedChange={(v) => onChange(v === true)}
-          className="mt-1 data-[state=checked]:bg-warning data-[state=unchecked]:bg-input"
+          className="mt-1 data-[state=checked]:bg-warning"
         />
       </div>
       {checked && accountIds.filter(Boolean).length > 0 && (

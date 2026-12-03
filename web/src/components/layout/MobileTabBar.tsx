@@ -6,9 +6,10 @@ import { cn } from "@/lib/utils";
 
 const TABS = [
   { to: "/", icon: BarChart3, label: "nav.dashboard" },
-  { to: "/servers", icon: Server, label: "nav.servers" },
-  { to: "/queue", icon: ClipboardList, label: "nav.queue" },
-  { to: "/monitor", icon: Bell, label: "nav.serverMonitor" },
+  // 底部标签栏用短名:英文全称(Server Catalog / Server Monitor)在 360 宽下会被截断
+  { to: "/servers", icon: Server, label: "nav.tab.servers" },
+  { to: "/queue", icon: ClipboardList, label: "nav.tab.queue" },
+  { to: "/monitor", icon: Bell, label: "nav.tab.monitor" },
 ] as const;
 
 /**

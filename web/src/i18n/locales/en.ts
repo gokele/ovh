@@ -38,6 +38,7 @@ const pack: LangPack = {
       instances: "Instances",
       system: "System",
     },
+    tab: { servers: "Servers", queue: "Queue", monitor: "Monitor" },
     dashboard: "Dashboard",
     servers: "Server Catalog",
     serversShort: "Servers",
