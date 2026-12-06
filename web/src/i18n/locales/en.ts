@@ -87,7 +87,7 @@ const pack: LangPack = {
     toggle: "Switch language, currently {{name}}",
   },
   // Backend error codes → English (mirrors api.* keys in zh.ts)
-  api: { RENEWAL_INVALID_REQUEST: "Enter a valid renewal mode and period.", RENEWAL_MODE_UNAVAILABLE: "OVH does not currently allow this renewal mode for the service. Refresh and try again.", ...(apiEn as unknown as typeof apiZh), ...supportApiEn, ...liveChatApiEn, ...serverSafetyApiEn, QUEUE_ALREADY_ORDERED: "This task already placed an order and cannot be restarted. Create a new task to purchase again." },
+  api: { RENEWAL_INVALID_REQUEST: "Enter a valid renewal mode and period.", RENEWAL_MODE_UNAVAILABLE: "OVH does not currently allow this renewal mode for the service. Refresh and try again.", OPTION_RENEWAL_INVALID: "Select an account and an add-on, then confirm that you want to enable auto-renewal.", OPTION_RENEWAL_NOT_FOUND: "Could not verify that the add-on belongs to this server.", ...(apiEn as unknown as typeof apiZh), ...supportApiEn, ...liveChatApiEn, ...serverSafetyApiEn, QUEUE_ALREADY_ORDERED: "This task already placed an order and cannot be restarted. Create a new task to purchase again." },
   ...snipePagesEn,
   ...settingsPagesEn,
   ...supportEn,

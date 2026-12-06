@@ -83,7 +83,7 @@ export const zh = {
     toggle: "切换语言,当前{{name}}",
   },
   // 后端错误码 → 中文(由脚本生成,与 Go 端 message 默认值一致)
-  api: { RENEWAL_INVALID_REQUEST: "请填写有效的续费方式与周期。", RENEWAL_MODE_UNAVAILABLE: "OVH 当前未允许该服务使用所选续费方式，请刷新后重试。", ...apiZh, ...supportApiZh, ...liveChatApiZh, ...serverSafetyApiZh, QUEUE_ALREADY_ORDERED: "该任务已下单,不能再次启动。如需再买,请新建任务。" },
+  api: { RENEWAL_INVALID_REQUEST: "请填写有效的续费方式与周期。", RENEWAL_MODE_UNAVAILABLE: "OVH 当前未允许该服务使用所选续费方式，请刷新后重试。", OPTION_RENEWAL_INVALID: "请选择账户和附加服务，并确认开启自动续费。", OPTION_RENEWAL_NOT_FOUND: "无法确认该附加服务属于当前服务器。", ...apiZh, ...supportApiZh, ...liveChatApiZh, ...serverSafetyApiZh, QUEUE_ALREADY_ORDERED: "该任务已下单,不能再次启动。如需再买,请新建任务。" },
   ...snipePagesZh,
   ...settingsPagesZh,
   ...supportZh,

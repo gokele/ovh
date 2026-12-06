@@ -256,6 +256,34 @@ export function useUpdateRenewal(serviceName: string) {
   });
 }
 
+export interface RenewalOption {
+  id: string;
+  name: string;
+  description: string;
+  mode: string;
+  canEnableAutoRenewal: boolean;
+}
+
+export function useRenewalOptions(serviceName: string) {
+  const accountId = useAccountScope();
+  const api = useAccountApi(accountId);
+  const qc = useQueryClient();
+  const path = `/server-control/${serviceName}/serviceinfo/renewal-options`;
+  const queryKey = accountQueryKey(["server-control", "renewal-options", serviceName], accountId);
+  const options = useQuery({
+    queryKey,
+    queryFn: async ({ signal }) => (await api.get<{ options: RenewalOption[] }>(path, { signal })).data.options,
+    enabled: !!serviceName && !!accountId,
+    refetchOnMount: "always",
+  });
+  const enable = useMutation({
+    mutationFn: async (id: string) => (await api.put<{ verified: boolean }>(`${path}/${id}`, { confirm: true })).data,
+    retry: false,
+    onSettled: () => qc.invalidateQueries({ queryKey }),
+  });
+  return { options, enable };
+}
+
 /* ──────────── 到期终止策略 ──────────── */
 
 /** 终止状态的显示信息。四种 pendingAction 后果完全不同,必须分开说。 */

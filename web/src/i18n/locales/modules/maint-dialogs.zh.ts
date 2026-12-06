@@ -59,6 +59,16 @@ export const maintDialogsZh = {
       applyBtn: "申请撤单",
     },
     renewal: {
+      options: {
+        title: "附加服务续费",
+        loading: "正在读取附加服务…",
+        empty: "OVH 未返回附加服务。",
+        unknown: "续费模式未知",
+        enable: "开启自动续费",
+        confirm: "为「{{name}}」开启自动续费？OVH 将按该服务的现有周期续费并收取适用费用。",
+        updated: "已确认该附加服务开启自动续费。",
+        unverified: "OVH 已接受请求，暂未确认续费状态。请刷新后核对。",
+      },
       title: "修改续费策略",
       currentPrefix: "当前：",
       mode: {

@@ -15,6 +15,7 @@ import { toast } from "sonner";
 import { useTranslation, Trans } from "react-i18next";
 import { errorMessage } from "@/components/common/LoadFailed";
 import { fmtDate } from "@/i18n/format";
+import { RenewalOptions } from "./RenewalOptions";
 
 type RenewMode = "auto" | "manual" | "delete";
 
@@ -277,6 +278,8 @@ export function RenewalDialog({
             )}
           </div>
         )}
+
+        {open && !mutation && <RenewalOptions serviceName={serviceName} disabled={busy} />}
 
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>

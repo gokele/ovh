@@ -412,6 +412,8 @@ func main() {
 			sc.GET("/:service_name/serviceinfo", handlers.GetServiceInfo(state))
 			sc.GET("/:service_name/pricing", handlers.GetServerPricing(state))
 			sc.PUT("/:service_name/serviceinfo/renewal", handlers.UpdateServiceRenewal(state))
+			sc.GET("/:service_name/serviceinfo/renewal-options", handlers.GetRenewalOptions(state))
+			sc.PUT("/:service_name/serviceinfo/renewal-options/:option_id", handlers.EnableOptionAutoRenewal(state))
 
 			// engagement(合同期切换)
 			sc.GET("/:service_name/engagement", handlers.GetEngagement(state))

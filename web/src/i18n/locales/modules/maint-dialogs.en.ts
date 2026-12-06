@@ -62,6 +62,16 @@ const pack: MaintDialogsPack = {
       applyBtn: "Request retraction",
     },
     renewal: {
+      options: {
+        title: "Add-on renewals",
+        loading: "Loading add-on services…",
+        empty: "OVH returned no add-on services.",
+        unknown: "Renewal mode unknown",
+        enable: "Enable auto-renewal",
+        confirm: "Enable auto-renewal for {{name}}? OVH will renew it on its existing schedule and charge any applicable fees.",
+        updated: "Auto-renewal is active for this add-on.",
+        unverified: "OVH accepted the request. Refresh to confirm the renewal status.",
+      },
       title: "Change renewal policy",
       currentPrefix: "Current: ",
       mode: {
