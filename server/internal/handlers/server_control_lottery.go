@@ -87,26 +87,80 @@ type hwSvcLite struct {
 	} `json:"resource"`
 }
 
-// 订购配置下单后不会再变,按 serviceName 缓存,避免每次打开概览都多打 3 个 OVH 请求
-var hwOrderedSpecCache sync.Map // serviceName -> *hwOrderedSpec
+// 订购配置按 serviceName 缓存,避免每次打开概览都多打 3 个 OVH 请求。
+// 订购配置本身下单后不会再变,但机器刚交付的一段时间里,/services/{id}/options 可能还没挂上
+// 硬盘选项:这时解析出的订购配置没有硬盘,若也永久缓存,硬盘比对会一直被跳过直到进程重启,
+// 控制台运行期间新交付的机器就会漏报硬盘中奖。所以完整的订购配置照旧永久缓存(不多打请求);
+// 不完整的只缓存 hwSpecRetryTTL,过期后下次用到时重拉;重拉失败就继续用旧配置,
+// 等 hwSpecRetryTTL 后再试。代价:真没有硬盘 option 的服务,订购配置每过 10 分钟
+// 会在下次打开列表 / 概览时重拉一次(3 个 GET)。
+type hwOrderedSpecEntry struct {
+	spec *hwOrderedSpec
+	at   time.Time // 拉取(或上次重拉失败)的时间
+}
+
+var hwOrderedSpecCache sync.Map // serviceName -> hwOrderedSpecEntry
+
+// hwSpecRetryTTL 不完整订购配置的缓存时长,也是重拉失败后的重试间隔
+const hwSpecRetryTTL = 10 * time.Minute
+
+// hwNow 缓存过期判断用的时钟,测试里替换它来模拟时间流逝
+var hwNow = time.Now
+
+// hwSpecComplete 订购配置是否完整到可以永久缓存:解析不出硬盘就算不完整(交付初期缺的就是它)。
+// 不看内存:不能保证每种套餐都把内存单列成 ram-* option,算进来可能让这类机器一直重拉。
+// nil(没拿到订购配置)也算不完整。
+func hwSpecComplete(spec *hwOrderedSpec) bool {
+	return spec != nil && len(spec.Disks) > 0
+}
 
 // 中奖结果缓存:机器列表页要给每台机器带 lottery 摘要,不能每次列表刷新都
 // N×GET specifications/hardware。详情页算完顺手写入,列表页缓存命中直接用,
 // 过期(1h)才补算。硬件抽奖开完奖就定了,1h 的陈旧度没有实际影响。
+// 订购配置不完整时算出的结果,和那份订购配置同时到期(见 hwLotteryExpiry),
+// 列表徽章不会被交付初期的半截数据钉住 1h。
 type hwLotteryEntry struct {
 	lot hwLottery
-	at  time.Time
+	exp time.Time
 }
 
 var hwLotteryCache sync.Map // serviceName -> hwLotteryEntry
 
 const hwLotteryTTL = time.Hour
 
+// hwLotteryExpiry 中奖结果的到期时间,ok=false 表示这份结果已过时、不该写入缓存:
+//   - 订购配置完整:now + 1h
+//   - 不完整:和缓存里这份订购配置同时到期(at + hwSpecRetryTTL)。详情页在配置快到期时
+//     命中旧配置重算,也不会把列表徽章的纠正再往后推 10 分钟
+//   - 没拿到订购配置(nil)且缓存里也没有:now + hwSpecRetryTTL
+//   - 缓存里已是别的配置(算的过程中被并发请求刷新了):ok=false,免得旧结果覆盖新结果
+func hwLotteryExpiry(svc string, spec *hwOrderedSpec) (exp time.Time, ok bool) {
+	now := hwNow()
+	if hwSpecComplete(spec) {
+		return now.Add(hwLotteryTTL), true
+	}
+	v, cached := hwOrderedSpecCache.Load(svc)
+	if !cached {
+		return now.Add(hwSpecRetryTTL), true
+	}
+	if e := v.(hwOrderedSpecEntry); e.spec == spec {
+		return e.at.Add(hwSpecRetryTTL), true
+	}
+	return time.Time{}, false
+}
+
+// hwStoreLottery 写入中奖结果缓存(列表页补算与详情页共用)
+func hwStoreLottery(svc string, spec *hwOrderedSpec, lot hwLottery) {
+	if exp, ok := hwLotteryExpiry(svc, spec); ok {
+		hwLotteryCache.Store(svc, hwLotteryEntry{lot: lot, exp: exp})
+	}
+}
+
 // hwLotteryFor 取(或补算)一台机器的中奖结果。任何失败都返回 nil:
 // 列表页的徽章是锦上添花,不允许它拖慢或报错影响列表本身。
 func hwLotteryFor(client *ovhsdk.Client, svc string) *hwLottery {
 	if v, ok := hwLotteryCache.Load(svc); ok {
-		if e := v.(hwLotteryEntry); time.Since(e.at) < hwLotteryTTL {
+		if e := v.(hwLotteryEntry); hwNow().Before(e.exp) {
 			lot := e.lot
 			return &lot
 		}
@@ -120,7 +174,7 @@ func hwLotteryFor(client *ovhsdk.Client, svc string) *hwLottery {
 		return nil
 	}
 	lot := hwComputeLottery(spec, hardware)
-	hwLotteryCache.Store(svc, hwLotteryEntry{lot: lot, at: time.Now()})
+	hwStoreLottery(svc, spec, lot)
 	return &lot
 }
 
@@ -133,11 +187,52 @@ var (
 	hwReHasDigit = regexp.MustCompile(`\d`)
 )
 
-// hwFetchOrderedSpec 拉订购配置(带缓存)
-func hwFetchOrderedSpec(client *ovhsdk.Client, svc string) (*hwOrderedSpec, error) {
-	if v, ok := hwOrderedSpecCache.Load(svc); ok {
-		return v.(*hwOrderedSpec), nil
+// hwOrderedSpecLocks 按 serviceName 串行化订购配置的拉取 / 重拉
+var hwOrderedSpecLocks sync.Map // serviceName -> *sync.Mutex
+
+// hwCachedOrderedSpec 读订购配置缓存。fresh=true 可直接用;
+// 否则 spec 是到期待重拉的不完整旧配置(没有缓存时为 nil)
+func hwCachedOrderedSpec(svc string) (spec *hwOrderedSpec, fresh bool) {
+	v, ok := hwOrderedSpecCache.Load(svc)
+	if !ok {
+		return nil, false
 	}
+	e := v.(hwOrderedSpecEntry)
+	return e.spec, hwSpecComplete(e.spec) || hwNow().Sub(e.at) < hwSpecRetryTTL
+}
+
+// hwFetchOrderedSpec 拉订购配置(带缓存;不完整的配置过了 hwSpecRetryTTL 重拉)
+func hwFetchOrderedSpec(client *ovhsdk.Client, svc string) (*hwOrderedSpec, error) {
+	if spec, fresh := hwCachedOrderedSpec(svc); fresh {
+		return spec, nil
+	}
+	// 同一台机器同一时刻只让一个请求去打 OVH(不同机器互不阻塞):否则列表 / 详情并发重拉时,
+	// 先发出、后返回的缺盘响应会覆盖刚写进去的完整配置。拿到锁后再查一次缓存,
+	// 等锁期间别的请求可能已经拉好了
+	l, _ := hwOrderedSpecLocks.LoadOrStore(svc, &sync.Mutex{})
+	mu := l.(*sync.Mutex)
+	mu.Lock()
+	defer mu.Unlock()
+	stale, fresh := hwCachedOrderedSpec(svc)
+	if fresh {
+		return stale, nil
+	}
+	spec, err := hwLoadOrderedSpec(client, svc)
+	if err != nil {
+		if stale != nil {
+			// 不完整的旧配置到期重拉失败(限流 / OVH 抖动):继续用旧配置,CPU 等比对照常显示;
+			// 时间戳记成现在,hwSpecRetryTTL 后再试,不让每次列表刷新都重打这几个请求
+			hwOrderedSpecCache.Store(svc, hwOrderedSpecEntry{spec: stale, at: hwNow()})
+			return stale, nil
+		}
+		return nil, err
+	}
+	hwOrderedSpecCache.Store(svc, hwOrderedSpecEntry{spec: spec, at: hwNow()})
+	return spec, nil
+}
+
+// hwLoadOrderedSpec 不走缓存,直接从账单接口拉订购配置
+func hwLoadOrderedSpec(client *ovhsdk.Client, svc string) (*hwOrderedSpec, error) {
 	sid, err := serviceIDForDedicated(client, svc)
 	if err != nil {
 		return nil, err
@@ -162,9 +257,7 @@ func hwFetchOrderedSpec(client *ovhsdk.Client, svc string) (*hwOrderedSpec, erro
 	if oErr != nil {
 		return nil, oErr
 	}
-	spec := hwParseOrderedSpec(main, opts)
-	hwOrderedSpecCache.Store(svc, spec)
-	return spec, nil
+	return hwParseOrderedSpec(main, opts), nil
 }
 
 // hwParseOrderedSpec 纯函数:账单数据 → 订购配置
