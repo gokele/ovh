@@ -6,7 +6,9 @@ import {
   CheckCircle2,
   CircleHelp,
   CreditCard,
+  ExternalLink,
   Loader2,
+  Paperclip,
   Send,
   TriangleAlert,
   UserRound,
@@ -36,6 +38,13 @@ const categoryIcons: Record<string, typeof CircleHelp> = {
   incident: TriangleAlert,
 };
 
+// Put likely matches first, while keeping every public API option available.
+const suggestedSubcategories: Record<string, string[]> = {
+  assistance: ["usage", "start", "new", "inProgress"],
+  billing: ["bill", "autorenew"],
+  incident: ["down", "perfs", "alerts"],
+};
+
 /** 分类、服务和正文分组呈现;草稿仅在用户确认提交时发送。 */
 export function NewTicketDialog({
   accountId,
@@ -56,6 +65,9 @@ export function NewTicketDialog({
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
   const services = useSupportServices(accountId, product);
+  const availableSubcategories = meta.data?.subcategories ?? [];
+  const suggested = (suggestedSubcategories[category] ?? []).filter((code) => availableSubcategories.includes(code));
+  const subcategories = [...suggested, ...availableSubcategories.filter((code) => !suggested.includes(code))];
   const ready =
     !!meta.data &&
     !!category &&
@@ -138,6 +150,12 @@ export function NewTicketDialog({
                 {t("support.view")}
                 <ArrowRight aria-hidden="true" />
               </Button>
+              <Button asChild className="h-11" variant="outline">
+                <a href={create.data.portalUrl} target="_blank" rel="noopener noreferrer">
+                  <Paperclip aria-hidden="true" />
+                  {t("support.attachOnOVH")}
+                </a>
+              </Button>
               <Button className="h-11" variant="outline" onClick={onClose}>
                 {t("common.close")}
               </Button>
@@ -161,6 +179,17 @@ export function NewTicketDialog({
                   >
                     {meta.data.accountName || meta.data.accountId}
                   </span>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-2">
+                  <p className="max-w-lg text-sm leading-6 text-muted-foreground">
+                    {t("support.portalHint")}
+                  </p>
+                  <Button asChild variant="outline" size="sm">
+                    <a href={meta.data.portalUrl} target="_blank" rel="noopener noreferrer">
+                      <ExternalLink aria-hidden="true" />
+                      {t("support.createOnOVH")}
+                    </a>
+                  </Button>
                 </div>
                 <fieldset disabled={create.isPending}>
                   <legend className="mb-3 text-sm font-semibold">
@@ -256,23 +285,16 @@ export function NewTicketDialog({
                         )}
                       </div>
                     </div>
-                    <details className="group">
-                      <summary className="w-fit cursor-pointer rounded text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                        {t("support.moreClassification")}
-                      </summary>
-                      <div className="mt-3">
-                        <SupportSelect
-                          id="support-subcategory"
-                          label={t("support.subcategory")}
-                          group="subcategories"
-                          choices={meta.data.subcategories}
-                          value={subcategory}
-                          onChange={setSubcategory}
-                          optional
-                          disabled={create.isPending}
-                        />
-                      </div>
-                    </details>
+                    <SupportSelect
+                      id="support-subcategory"
+                      label={t("support.subcategory")}
+                      group="subcategories"
+                      choices={subcategories}
+                      value={subcategory}
+                      onChange={setSubcategory}
+                      optional
+                      disabled={create.isPending || !category}
+                    />
                   </fieldset>
                   <fieldset
                     className="space-y-4 border-t border-border pt-6 md:border-l md:border-t-0 md:pl-6 md:pt-0"

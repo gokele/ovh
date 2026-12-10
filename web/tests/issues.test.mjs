@@ -482,7 +482,8 @@ test("support list renders account-scoped tickets without submitting", async () 
   const { SupportTickets } = await server.ssrLoadModule("/src/components/support/SupportTickets.tsx");
   const { api } = await server.ssrLoadModule("/src/lib/api.ts");
   const client = new QueryClient();
-  client.setQueryData(["support", "list", "", 0, ""], { accountId: "eu", accountName: "EU fixture", items: [{ ticketId: 123, ticketNumber: 987654, subject: "Disk issue", state: "open", category: "incident", product: "dedicated" }], page: 0, hasMore: false, failedCount: 0 });
+  const portalUrl = "https://manager.us.ovhcloud.com/#/dedicated/ticket";
+  client.setQueryData(["support", "list", "", 0, ""], { accountId: "us", accountName: "US fixture", items: [{ ticketId: 123, ticketNumber: 987654, subject: "Disk issue", state: "open", category: "incident", product: "dedicated" }], page: 0, hasMore: false, failedCount: 0, portalUrl });
   const original = api.defaults.adapter;
   let calls = 0;
   api.defaults.adapter = async () => { calls++; throw new Error("unexpected request"); };
@@ -492,6 +493,7 @@ test("support list renders account-scoped tickets without submitting", async () 
     assert.match(html, /新建工单|New ticket/);
     assert.match(html, /987654/);
     assert.match(html, /Disk issue/);
+    assert.ok(html.includes(`href="${portalUrl}"`));
     assert.equal(calls, 0);
   } finally { api.defaults.adapter = original; client.clear(); }
 });

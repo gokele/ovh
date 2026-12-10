@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   CheckCircle2,
-  ExternalLink,
   Loader2,
+  Paperclip,
   RotateCcw,
   Send,
 } from "lucide-react";
@@ -127,6 +127,14 @@ export function TicketDetailDialog({
                 })}
               </span>
               <TicketState state={ticket?.state} />
+              {detail.data?.portalUrl && (
+                <Button asChild variant="outline" size="sm" className="ml-auto">
+                  <a href={detail.data.portalUrl} target="_blank" rel="noopener noreferrer">
+                    <Paperclip aria-hidden="true" />
+                    {t("support.attachOnOVH")}
+                  </a>
+                </Button>
+              )}
             </div>
           </DialogDescription>
         </DialogHeader>
@@ -320,18 +328,6 @@ export function TicketDetailDialog({
                   {t("support.ticketInfo")}
                 </h3>
                 {metadata}
-                <a
-                  href="https://help.ovhcloud.com/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-6 flex min-h-11 items-center gap-2 text-xs leading-5 text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-                >
-                  <ExternalLink
-                    aria-hidden="true"
-                    className="h-3.5 w-3.5 shrink-0"
-                  />
-                  {t("support.helpCenter")}
-                </a>
               </aside>
             </div>
           )

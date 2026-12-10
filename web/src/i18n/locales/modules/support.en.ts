@@ -20,7 +20,6 @@ export const supportEn: SupportPack = {
     useService: "Use “{{name}}”",
     loadingServices: "Loading services…",
     serviceSection: "Product and service",
-    moreClassification: "Add a subcategory (optional)",
     descriptionSection: "Describe the issue",
     subjectPlaceholder: "e.g. Unable to connect to my dedicated server",
     replyPlaceholder:
@@ -51,8 +50,10 @@ export const supportEn: SupportPack = {
       "Could not load services. You can still enter a service name.",
     subjectRequired: "Subject *",
     bodyRequired: "Issue details *",
-    plainText:
-      "Paragraphs and line breaks are supported. Add attachments through the OVH Help Centre.",
+    plainText: "Paragraphs and line breaks are supported.",
+    portalHint: "This form uses the public API's basic categories. Use the OVH website for the full questionnaire or to attach files.",
+    createOnOVH: "Create a ticket on OVH",
+    attachOnOVH: "Add attachments on OVH",
     sending: "Submitting…",
     submit: "Submit ticket",
     created: "Ticket #{{number}} created",
@@ -71,7 +72,7 @@ export const supportEn: SupportPack = {
     reopenReason: "Reason for reopening",
     unknownState: "Status unknown. Refresh or check the OVH Help Centre.",
     actionSubmitted: "Request submitted. Check the refreshed ticket status.",
-    helpCenter: "OVH Help Centre / Attachments",
+    helpCenter: "OVH support portal",
     empty: "No tickets",
     emptyHint:
       "No tickets match this filter. Change the filter or create a ticket.",

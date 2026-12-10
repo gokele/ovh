@@ -25,6 +25,30 @@ var supportProducts = []string{"dedicated", "vps", "dedicated-billing", "dedicat
 var supportSubcategories = []string{"alerts", "autorenew", "bill", "down", "inProgress", "new", "other", "perfs", "start", "usage"}
 var errSupportDetailID = errors.New("工单详情缺少或返回错误的内部 ID")
 
+// supportPortalURL follows OVH Manager's regional ticket links. The Help Centre
+// takes a public case number (CS...), while US Manager uses the internal ID.
+func supportPortalURL(account types.OVHAccount, ticketID, ticketNumber string) string {
+	if ovh.EndpointRegion(account.Endpoint) == "US" {
+		const base = "https://manager.us.ovhcloud.com/#/dedicated/"
+		if n, err := strconv.ParseInt(ticketID, 10, 64); err == nil && n > 0 {
+			return base + "support/tickets/" + strconv.FormatInt(n, 10)
+		}
+		return base + "ticket"
+	}
+	params := url.Values{"id": {"csm_get_help"}, "ovhSubsidiary": {account.Zone}}
+	if ticketID != "" {
+		params.Set("id", "csm_cases_requests")
+		params.Set("table", "sn_customerservice_case")
+	}
+	if n, err := strconv.ParseInt(ticketNumber, 10, 64); err == nil && n > 0 {
+		params.Set("id", "csm_ticket")
+		params.Set("table", "sn_customerservice_case")
+		params.Set("view", "csp")
+		params.Set("number", "CS"+strconv.FormatInt(n, 10))
+	}
+	return "https://help.ovhcloud.com/csm?" + params.Encode()
+}
+
 // supportMember 验证官方枚举,不向 OVH 透传任意分类字符串。
 func supportMember(value string, choices []string) bool {
 	for _, choice := range choices {
@@ -85,7 +109,7 @@ func GetSupportOptions(state *app.State) gin.HandlerFunc {
 		if err != nil {
 			return
 		}
-		c.JSON(200, gin.H{"accountId": acc.ID, "accountName": acc.Name, "categories": supportCategories, "products": supportProducts, "subcategories": supportSubcategories})
+		c.JSON(200, gin.H{"accountId": acc.ID, "accountName": acc.Name, "categories": supportCategories, "products": supportProducts, "subcategories": supportSubcategories, "portalUrl": supportPortalURL(acc, "", "")})
 	}
 }
 
@@ -204,7 +228,7 @@ func ListSupportTickets(state *app.State) gin.HandlerFunc {
 				failed++
 			}
 		}
-		c.JSON(200, gin.H{"accountId": acc.ID, "accountName": acc.Name, "items": items, "page": page, "hasMore": hasMore, "failedCount": failed})
+		c.JSON(200, gin.H{"accountId": acc.ID, "accountName": acc.Name, "items": items, "page": page, "hasMore": hasMore, "failedCount": failed, "portalUrl": supportPortalURL(acc, "", "")})
 	}
 }
 
@@ -250,7 +274,7 @@ func GetSupportTicket(state *app.State) gin.HandlerFunc {
 		if messages == nil {
 			messages = []map[string]interface{}{}
 		}
-		c.JSON(200, gin.H{"accountId": acc.ID, "accountName": acc.Name, "ticket": ticket, "messages": messages})
+		c.JSON(200, gin.H{"accountId": acc.ID, "accountName": acc.Name, "ticket": ticket, "messages": messages, "portalUrl": supportPortalURL(acc, strconv.FormatInt(id, 10), idToString(ticket["ticketNumber"]))})
 	}
 }
 
@@ -298,7 +322,7 @@ func CreateSupportTicket(state *app.State) gin.HandlerFunc {
 			c.JSON(502, gin.H{"success": false, "error": "OVH 已返回提交结果,但没有有效工单编号。请先刷新工单列表核对,避免重复提交。", "code": "SUPPORT_CREATE_UNCONFIRMED"})
 			return
 		}
-		c.JSON(200, gin.H{"accountId": acc.ID, "result": result})
+		c.JSON(200, gin.H{"accountId": acc.ID, "result": result, "portalUrl": supportPortalURL(acc, strconv.FormatInt(createdID, 10), idToString(result["ticketNumber"]))})
 	}
 }
 

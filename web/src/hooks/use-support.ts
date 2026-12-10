@@ -18,6 +18,7 @@ export interface SupportTicket {
   params?: Record<string, unknown>;
 }
 export interface SupportOptions {
+  portalUrl: string;
   accountId: string;
   accountName: string;
   categories: string[];
@@ -25,6 +26,7 @@ export interface SupportOptions {
   subcategories: string[];
 }
 export interface SupportTicketList {
+  portalUrl: string;
   accountId: string;
   accountName: string;
   items: SupportTicket[];
@@ -33,6 +35,7 @@ export interface SupportTicketList {
   failedCount: number;
 }
 export interface SupportDetail {
+  portalUrl: string;
   accountId: string;
   accountName: string;
   ticket: SupportTicket;
@@ -52,6 +55,7 @@ export interface CreateSupportInput {
   serviceName?: string;
 }
 export interface SupportCreated {
+  portalUrl: string;
   accountId: string;
   result: {
     ticketId?: number;

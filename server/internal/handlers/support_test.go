@@ -171,6 +171,7 @@ func TestSupportCreateUsesSelectedCategories(t *testing.T) {
 	if w.Code != 200 || !strings.Contains(w.Body.String(), "Fixture notice") {
 		t.Fatal(w.Code, w.Body)
 	}
+	checkSupportPortal(t, w.Body.Bytes(), "help.ovhcloud.com", "IE", "CS987654", "")
 	calls := m.posts()
 	if len(calls) != 1 {
 		t.Fatal(calls)
@@ -178,6 +179,46 @@ func TestSupportCreateUsesSelectedCategories(t *testing.T) {
 	body := calls[0].Body
 	if body["category"] != "incident" || body["product"] != "dedicated" || body["subcategory"] != "down" || body["serviceName"] != "ns-a.example" || body["body"] != "First line\n\nSecond line" || body["subject"] != "Disk issue" || body["type"] != nil || body["impact"] != nil {
 		t.Fatal("wrong create payload", body)
+	}
+}
+
+func TestSupportPortalUsesTicketNumberAndAccountRegion(t *testing.T) {
+	_, r, _ := supportFixture(t)
+	for _, tc := range []struct {
+		path, host, zone, number, fragment string
+	}{
+		{"/options?account=eu", "help.ovhcloud.com", "IE", "", ""},
+		{"/tickets/123?account=eu", "help.ovhcloud.com", "IE", "CS987654", ""},
+		{"/options?account=us", "manager.us.ovhcloud.com", "", "", "/dedicated/ticket"},
+		{"/tickets/123?account=us", "manager.us.ovhcloud.com", "", "", "/dedicated/support/tickets/123"},
+	} {
+		w := payRequest(r, "GET", tc.path, "")
+		if w.Code != 200 {
+			t.Fatal(w.Code, w.Body)
+		}
+		checkSupportPortal(t, w.Body.Bytes(), tc.host, tc.zone, tc.number, tc.fragment)
+	}
+}
+
+func checkSupportPortal(t *testing.T, body []byte, host, zone, number, fragment string) {
+	t.Helper()
+	var result struct {
+		PortalURL string `json:"portalUrl"`
+	}
+	if err := json.Unmarshal(body, &result); err != nil {
+		t.Fatal(err)
+	}
+	u, err := url.Parse(result.PortalURL)
+	if err != nil || u.Scheme != "https" || u.Host != host || u.Query().Get("ovhSubsidiary") != zone ||
+		u.Query().Get("number") != number || u.Fragment != fragment {
+		t.Fatalf("unexpected portal URL: %q (%v)", result.PortalURL, err)
+	}
+	if host == "help.ovhcloud.com" {
+		q := u.Query()
+		if number == "" && q.Get("id") != "csm_get_help" ||
+			number != "" && (q.Get("id") != "csm_ticket" || q.Get("table") != "sn_customerservice_case") {
+			t.Fatalf("unexpected Help Centre destination: %s", u)
+		}
 	}
 }
 

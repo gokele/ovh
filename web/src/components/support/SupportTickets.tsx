@@ -252,7 +252,7 @@ function SupportTicketsBody({ accountId }: { accountId: string }) {
             )}
             <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-4 sm:px-6">
               <a
-                href="https://help.ovhcloud.com/"
+                href={list.data?.portalUrl || "https://help.ovhcloud.com/csm?id=csm_get_help"}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex min-h-11 items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground hover:underline"
