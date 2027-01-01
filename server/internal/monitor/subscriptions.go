@@ -534,6 +534,9 @@ func (m *Monitor) ClearAccountRefs(accountID string) int {
 		}
 		s.mu.Unlock()
 	}
+	if n > 0 {
+		m.dirty.Store(true) // 删除账户时 SQL 只清空账户 ID，还需保存 AutoOrder 的变化。
+	}
 	return n
 }
 

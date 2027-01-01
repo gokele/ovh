@@ -179,6 +179,7 @@ func main() {
 	if updater.RollbackIfStale(state) {
 		if exe, err := os.Executable(); err == nil {
 			console.Warn("已回滚到更新前的版本，正在用它重启")
+			lg.Flush()
 			_ = sqliteDB.Close()
 			if err := updater.Restart(exe); err != nil {
 				console.Error("回滚后重启失败", "err", err)
@@ -623,6 +624,9 @@ func main() {
 	mountEmbeddedUI(r)
 
 	// 后台线程
+	logCtx, stopLogFlush := context.WithCancel(context.Background())
+	defer stopLogFlush()
+	go lg.FlushPeriodically(logCtx)
 	go purchase.ProcessQueueLoop(state)
 	// 定时刷新历史里未到终态订单的支付状态(付款发生在下单之后的任意时刻)
 	go purchase.OrderStatusLoop(state)
@@ -721,12 +725,23 @@ func main() {
 		}
 	}()
 
+	// 信号和自更新可能同时到达，只允许其中一个接管退出流程。
+	const (
+		serving uint32 = iota
+		shuttingDown
+		restarting
+	)
+	var exitMode atomic.Uint32
+
 	// 自更新完成后走这里:先停止接受新请求并等在途请求收尾,再关数据库,最后换进程映像。
 	// 顺序不能反 —— 先 exec 的话,新进程会发现端口还被自己占着。
 	gracefulRestart = func(exe string) {
 		// 必须在 Shutdown 之前置位:Shutdown 会让主 goroutine 里的 Serve 立刻返回,
 		// 而主 goroutine 要靠这个标记知道"别退出,等我 exec"。
-		restartPending.Store(true)
+		if !exitMode.CompareAndSwap(serving, restarting) {
+			return
+		}
+		stopLogFlush()
 
 		state.Logger.Info("[更新] 正在优雅关闭以完成重启", "version")
 		state.Logger.Flush()
@@ -769,30 +784,15 @@ func main() {
 	//   - Logger 是内存缓冲的,没落盘的那批日志直接丢(排查问题时最需要的恰恰是最后几条)
 	//   - 在途请求被硬切断,包括已经走到结账那几秒的下单
 	// 而"拉新镜像重建"是这个项目最常见的运维动作,不该每次都这么收场。
-	//
-	// 自更新有它自己的收尾路径(gracefulRestart),两者不能同时跑 ——
-	// 靠 restartPending 区分。
 	shutdownDone := make(chan struct{})
 	sigCh := make(chan os.Signal, 1)
 	signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
 	go func() {
 		sig := <-sigCh
-		// Shutdown 会让 Serve 立刻返回,而收尾还在那条 goroutine 里跑。
-		// main 直接返回 = 进程退出,数据库可能还没关完 —— 和不处理信号没区别。
-		if shutdownPending.Load() {
-			select {
-			case <-shutdownDone:
-			case <-time.After(30 * time.Second):
-				console.Warn("shutdown", "err", "收尾超过 30 秒,强制退出")
-			}
-			state.Logger.Flush()
-			os.Exit(0)
-		}
-
-		if restartPending.Load() {
+		if !exitMode.CompareAndSwap(serving, shuttingDown) {
 			return // 自更新已经在收尾,别插一脚
 		}
-		shutdownPending.Store(true)
+		stopLogFlush()
 		console.Info("shutdown", "signal", sig.String())
 		gracefulShutdown(srv, sqliteDB, state.Logger, console, sig.String(), 15*time.Second)
 		close(shutdownDone)
@@ -800,7 +800,21 @@ func main() {
 
 	if err := srv.Serve(ln); err != nil && err != http.ErrServerClosed {
 		console.Error("server run", "err", err)
+		lg.Flush()
 		os.Exit(1)
+	}
+
+	// Shutdown 会先让 Serve 返回。主线程必须等在途请求、日志和数据库收尾完成。
+	if exitMode.Load() == shuttingDown {
+		select {
+		case <-shutdownDone:
+			lg.Flush()
+			return
+		case <-time.After(30 * time.Second):
+			console.Warn("shutdown", "err", "收尾超过 30 秒,强制退出")
+			lg.Flush()
+			os.Exit(1)
+		}
 	}
 
 	// Serve 返回了。如果是自更新触发的 Shutdown,**绝对不能让 main 返回** ——
@@ -810,7 +824,7 @@ func main() {
 	// 这正是之前"自更新后进程直接没了"的原因:Shutdown 让 Serve 立刻返回,
 	// 主 goroutine 跑完 main 就退出了,gracefulRestart 还卡在 sqliteDB.Close(),
 	// syscall.Exec 从来没执行过。日志上表现为"正在优雅关闭以完成重启"之后再无下文。
-	if restartPending.Load() {
+	if exitMode.Load() == restarting {
 		// exec 成功 → 进程映像被换掉,下面这行永远等不到;
 		// exec 失败 → gracefulRestart 里自己 os.Exit。
 		// 兜底加个上限:万一两条路都没走通,别让用户对着一个挂死的进程干等。
@@ -820,9 +834,6 @@ func main() {
 		os.Exit(1)
 	}
 }
-
-// restartPending 标记"这次 Serve 退出是自更新计划内的"。
-var restartPending atomic.Bool
 
 // gracefulShutdown 退出前的收尾:停止接受新请求 → 等在途请求收尾 → 日志落盘 → 关数据库。
 //
@@ -872,11 +883,6 @@ func gracefulShutdown(srv *http.Server, sqlDB io.Closer, lg *logger.Logger, cons
 		}
 	}
 }
-
-// shutdownPending 标记"这次 Serve 退出是收到退出信号后计划内的"。
-// 和 restartPending 分开:两条路径的收尾动作不同(一个要 exec,一个要退出),
-// 共用一个标记会让自更新在收到 SIGTERM 时走错分支。
-var shutdownPending atomic.Bool
 
 // listenWithRetry 绑端口,短暂重试。
 //

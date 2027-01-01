@@ -431,8 +431,7 @@ func (m *Monitor) CheckAvailabilityChange(sub *Subscription, traceID string) {
 	monitoredDCs := cfg.Datacenters
 	m.prepareMonitorTargets(sub, cfg, currentAvailability)
 
-	m.state.Logger.Info(fmt.Sprintf("订阅 %s - 监控数据中心: %v", planCode, monitoredDCs), "monitor")
-	m.state.Logger.Info(fmt.Sprintf("订阅 %s - 当前发现 %d 个配置组合", planCode, len(currentAvailability)), "monitor")
+	m.state.Logger.Debug(fmt.Sprintf("订阅 %s - 监控数据中心: %v，当前发现 %d 个配置组合", planCode, monitoredDCs, len(currentAvailability)), "monitor")
 
 	for configKey, configData := range currentAvailability {
 		if !m.checkCurrent(sub, cfg) {
@@ -466,7 +465,7 @@ func (m *Monitor) CheckAvailabilityChange(sub *Subscription, traceID string) {
 		configDisplay := memory + " + " + storage
 
 		configTraceID := uuid.NewString()
-		m.state.Logger.Info(fmt.Sprintf("检查配置: %s [config-trace:%s]", configDisplay, configTraceID), "monitor")
+		m.state.Logger.Debug(fmt.Sprintf("检查配置: %s [config-trace:%s]", configDisplay, configTraceID), "monitor")
 
 		configInfo := map[string]interface{}{
 			"memory":  memory,
@@ -542,10 +541,10 @@ func (m *Monitor) CheckAvailabilityChange(sub *Subscription, traceID string) {
 					priceCheckResults[dc] = [3]interface{}{ok, errMsg, transient}
 					pcMu.Unlock()
 					if ok {
-						m.state.Logger.Info(fmt.Sprintf("%s@%s [%s] 价格校验通过 [config-trace:%s]",
+						m.state.Logger.Debug(fmt.Sprintf("%s@%s [%s] 价格校验通过 [config-trace:%s]",
 							planCode, dc, configDisplay, configTraceID), "monitor")
 					} else {
-						m.state.Logger.Info(fmt.Sprintf("%s@%s [%s] 价格校验失败，原因: %s [config-trace:%s]",
+						m.state.Logger.Debug(fmt.Sprintf("%s@%s [%s] 价格校验失败，原因: %s [config-trace:%s]",
 							planCode, dc, configDisplay, errMsg, configTraceID), "monitor")
 					}
 				}(dc)
@@ -581,12 +580,8 @@ func (m *Monitor) CheckAvailabilityChange(sub *Subscription, traceID string) {
 						actualStatus = "price_check_failed"
 						priceCheckFailed = true
 						priceCheckError = errStr
-						m.state.Logger.Info(fmt.Sprintf("%s@%s [%s] 可用性显示有货但价格校验失败，原因: %s，标记为price_check_failed",
-							planCode, dc, configDisplay, errStr), "monitor")
 					} else {
 						actualStatus = "available"
-						m.state.Logger.Info(fmt.Sprintf("%s@%s [%s] 可用性有货且价格校验通过，确认有货",
-							planCode, dc, configDisplay), "monitor")
 					}
 				} else {
 					actualStatus = "price_check_failed"
@@ -609,8 +604,8 @@ func (m *Monitor) CheckAvailabilityChange(sub *Subscription, traceID string) {
 			case !ds.hasOld:
 				switch actualStatus {
 				case "price_check_failed":
-					m.state.Logger.Info(fmt.Sprintf("首次检查: %s@%s [%s] 可用性有货但价格校验失败",
-						planCode, dc, configDisplay), "monitor")
+					m.state.Logger.Info(fmt.Sprintf("首次检查: %s@%s [%s] 可用性有货但价格校验失败: %s",
+						planCode, dc, configDisplay, priceCheckError), "monitor")
 					statusChanged, changeType = true, "price_check_failed"
 				case "unavailable":
 					m.state.Logger.Info(fmt.Sprintf("首次检查: %s@%s [%s] 无货", planCode, dc, configDisplay), "monitor")
@@ -626,8 +621,8 @@ func (m *Monitor) CheckAvailabilityChange(sub *Subscription, traceID string) {
 					planCode, dc, configDisplay), "monitor")
 			case ds.oldStatus == "unavailable" && actualStatus == "price_check_failed":
 				statusChanged, changeType = true, "price_check_failed"
-				m.state.Logger.Info(fmt.Sprintf("%s@%s [%s] 从无货变可用性有货但价格校验失败",
-					planCode, dc, configDisplay), "monitor")
+				m.state.Logger.Info(fmt.Sprintf("%s@%s [%s] 从无货变可用性有货但价格校验失败: %s",
+					planCode, dc, configDisplay, priceCheckError), "monitor")
 			case ds.oldStatus == "price_check_failed" && actualStatus == "available":
 				statusChanged, changeType = true, "available"
 				m.state.Logger.Info(fmt.Sprintf("%s@%s [%s] 从价格校验失败变有货（价格校验通过）",
@@ -641,8 +636,8 @@ func (m *Monitor) CheckAvailabilityChange(sub *Subscription, traceID string) {
 				m.state.Logger.Info(fmt.Sprintf("%s@%s [%s] 从有货变无货", planCode, dc, configDisplay), "monitor")
 			case ds.oldStatus == "available" && actualStatus == "price_check_failed":
 				statusChanged, changeType = true, "price_check_failed"
-				m.state.Logger.Info(fmt.Sprintf("%s@%s [%s] 从有货变可用性有货但价格校验失败",
-					planCode, dc, configDisplay), "monitor")
+				m.state.Logger.Info(fmt.Sprintf("%s@%s [%s] 从有货变可用性有货但价格校验失败: %s",
+					planCode, dc, configDisplay, priceCheckError), "monitor")
 			}
 
 			// 通知开关只决定"发不发消息",不再影响跳变本身。
@@ -912,10 +907,10 @@ func (m *Monitor) CheckAvailabilityChange(sub *Subscription, traceID string) {
 	if !m.checkCurrent(sub, cfg) {
 		return
 	}
-	sub.replaceLastStatus(lastStatus)
-	// 状态动过就标脏,循环末尾统一落一次库。不标的话 LastStatus 只活在内存里,
-	// 重启后当次有货会被当成"初始存量"吞掉(既不通知也不自动下单)。
-	m.dirty.Store(true)
+	// 预售等待也会更新无货基线，不能只看是否发过通知。
+	if sub.replaceLastStatus(lastStatus) {
+		m.dirty.Store(true)
+	}
 }
 
 func containsString(list []string, s string) bool {

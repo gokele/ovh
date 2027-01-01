@@ -111,9 +111,22 @@ func TestPrereleaseMonitorDoesNotAlertOrOrderBeforeListing(t *testing.T) {
 			if tc.listed || tc.name == "other product family" {
 				states = []string{"1H-low", "1H-low"}
 			}
-			for _, value := range states {
+			for i, value := range states {
 				stock = value
-				m.CheckAvailabilityChange(sub, "issue12")
+				before := len(lg.Snapshot())
+				m.runSubscriptionCheck(sub, "issue12")
+				// All fixtures change the restored status once, then keep the same
+				// effective state even when pre-release stock fluctuates (issue #22).
+				if dirty := m.dirty.Swap(false); dirty != (i == 0) {
+					t.Fatalf("round %d: dirty=%t, status=%v", i, dirty, sub.statusSnapshot())
+				}
+				if i > 0 {
+					for _, entry := range lg.Snapshot()[before:] {
+						if entry.Level == "INFO" && entry.Source == "monitor" {
+							t.Errorf("unchanged poll emitted INFO: %s", entry.Message)
+						}
+					}
+				}
 				// Expire the 100ms shared stock snapshot between observations.
 				time.Sleep(110 * time.Millisecond)
 			}

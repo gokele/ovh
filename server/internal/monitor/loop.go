@@ -52,7 +52,11 @@ func (m *Monitor) CheckNewServers(currentServerList []map[string]interface{}) {
 	m.subsMu.Lock()
 	defer m.subsMu.Unlock()
 	if len(m.knownServers) == 0 {
+		if len(current) == 0 {
+			return
+		}
 		m.knownServers = current
+		m.dirty.Store(true)
 		m.state.Logger.Info(fmt.Sprintf("初始化已知服务器列表: %d 台", len(current)), "monitor")
 		return
 	}
@@ -71,15 +75,16 @@ func (m *Monitor) CheckNewServers(currentServerList []map[string]interface{}) {
 			}
 		}
 		m.knownServers = current
+		m.dirty.Store(true)
 		m.state.Logger.Info(fmt.Sprintf("检测到 %d 台新服务器上架", len(newServers)), "monitor")
 	}
 }
 
 func (m *Monitor) runSubscriptionCheck(sub *Subscription, traceID string) {
 	planCode := sub.PlanCode
-	m.state.Logger.Info("开始处理订阅: "+planCode, "monitor")
+	m.state.Logger.Debug("开始处理订阅: "+planCode, "monitor")
 	m.CheckAvailabilityChange(sub, traceID)
-	m.state.Logger.Info("完成处理订阅: "+planCode, "monitor")
+	m.state.Logger.Debug("完成处理订阅: "+planCode, "monitor")
 }
 
 // stillMine 这个循环该不该继续:running 为真且代际号还是自己那一代
@@ -111,7 +116,7 @@ func (m *Monitor) monitorLoopGen(gen int64) {
 		m.subsMu.Unlock()
 
 		if count > 0 {
-			m.state.Logger.Info(fmt.Sprintf("开始检查 %d 个订阅...", count), "monitor")
+			m.state.Logger.Debug(fmt.Sprintf("开始检查 %d 个订阅...", count), "monitor")
 			workers := m.maxWorkers
 			if count < workers {
 				workers = count
@@ -155,11 +160,11 @@ func (m *Monitor) monitorLoopGen(gen int64) {
 			// 只有用户手动增删改订阅时才顺带被写进去。程序重启后 LastStatus 是空的,
 			// 下一轮就把"现在有货"误判成首次检查的初始存量 —— 不通知,也不自动下单。
 			// 用户重启一次,就正好错过一次补货。
-			if m.dirty.Swap(false) {
+			if m.dirty.Load() {
 				m.SaveToDB()
 			}
 		} else {
-			m.state.Logger.Info("当前无订阅，跳过检查", "monitor")
+			m.state.Logger.Debug("当前无订阅，跳过检查", "monitor")
 		}
 
 		// 按轮次起点计时,不再把网络/验价耗时额外加到检查间隔上。

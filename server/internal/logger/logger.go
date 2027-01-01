@@ -1,8 +1,8 @@
 package logger
 
 import (
+	"context"
 	"encoding/json"
-	"fmt"
 	"log/slog"
 	"os"
 	"sync"
@@ -15,18 +15,19 @@ import (
 )
 
 const (
-	maxLogs        = 1000
-	writeThreshold = 10
+	maxLogs       = 1000
+	flushInterval = time.Minute
 )
 
 // Logger 内存累积 + 批量刷盘 + 控制台输出
 type Logger struct {
-	flushMu      sync.Mutex
-	mu           sync.Mutex
-	entries      []types.LogEntry
-	writeCounter int
-	logsFile     string
-	stdlog       *slog.Logger
+	flushMu        sync.Mutex
+	mu             sync.Mutex
+	entries        []types.LogEntry
+	dirty          bool
+	lastErrorFlush time.Time
+	logsFile       string
+	stdlog         *slog.Logger
 }
 
 // New 创建 logger
@@ -61,12 +62,26 @@ func (l *Logger) Load() {
 
 // Add 添加一条日志
 func (l *Logger) Add(level, message, source string) {
+	severity := slog.LevelInfo
+	switch level {
+	case "ERROR":
+		severity = slog.LevelError
+	case "WARNING", "WARN":
+		severity = slog.LevelWarn
+	case "DEBUG":
+		severity = slog.LevelDebug
+	}
+	ctx := context.Background()
+	if !l.stdlog.Enabled(ctx, severity) {
+		return
+	}
 	if source == "" {
 		source = "system"
 	}
+	now := time.Now()
 	entry := types.LogEntry{
 		ID:        uuid.NewString(),
-		Timestamp: time.Now().Format(time.RFC3339Nano),
+		Timestamp: now.Format(time.RFC3339Nano),
 		Level:     level,
 		Message:   message,
 		Source:    source,
@@ -77,25 +92,17 @@ func (l *Logger) Add(level, message, source string) {
 	if len(l.entries) > maxLogs {
 		l.entries = l.entries[len(l.entries)-maxLogs:]
 	}
-	l.writeCounter++
-	shouldWrite := l.writeCounter >= writeThreshold || level == "ERROR"
+	l.dirty = true
+	// 首次错误立即保存。持续故障时合并后续错误，避免每次轮询都重写整份文件。
+	shouldWrite := severity == slog.LevelError && now.Sub(l.lastErrorFlush) >= flushInterval
+	if shouldWrite {
+		l.lastErrorFlush = now
+	}
 	l.mu.Unlock()
 
+	l.stdlog.Log(ctx, severity, "["+source+"] "+message)
 	if shouldWrite {
 		l.Flush()
-	}
-
-	// 控制台输出
-	msg := fmt.Sprintf("[%s] %s", source, message)
-	switch level {
-	case "ERROR":
-		l.stdlog.Error(msg)
-	case "WARNING", "WARN":
-		l.stdlog.Warn(msg)
-	case "DEBUG":
-		l.stdlog.Debug(msg)
-	default:
-		l.stdlog.Info(msg)
 	}
 }
 
@@ -105,22 +112,41 @@ func (l *Logger) Warn(msg, source string)  { l.Add("WARNING", msg, source) }
 func (l *Logger) Error(msg, source string) { l.Add("ERROR", msg, source) }
 func (l *Logger) Debug(msg, source string) { l.Add("DEBUG", msg, source) }
 
-// Flush 强制刷盘
-func (l *Logger) Flush() {
+// FlushPeriodically 合并高频轮询日志。进程退出或自更新前由调用方同步 Flush。
+func (l *Logger) FlushPeriodically(ctx context.Context) {
+	ticker := time.NewTicker(flushInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			l.Flush()
+		}
+	}
+}
+
+// Flush 只保存有变化的快照，写入期间产生的新日志留给下一次。
+func (l *Logger) Flush() error {
 	l.flushMu.Lock()
 	defer l.flushMu.Unlock()
 	l.mu.Lock()
+	if !l.dirty {
+		l.mu.Unlock()
+		return nil
+	}
 	snapshot := make([]types.LogEntry, len(l.entries))
 	copy(snapshot, l.entries)
-	writes := l.writeCounter
-	l.writeCounter = 0
+	l.dirty = false
 	l.mu.Unlock()
 	if err := storage.WriteJSON(l.logsFile, snapshot); err != nil {
 		l.stdlog.Error("write logs file", "err", err)
 		l.mu.Lock()
-		l.writeCounter += writes
+		l.dirty = true
 		l.mu.Unlock()
+		return err
 	}
+	return nil
 }
 
 // Snapshot 取当前内存中的日志副本
@@ -142,7 +168,8 @@ func (l *Logger) Clear() error {
 		return err
 	}
 	l.entries = l.entries[:0]
-	l.writeCounter = 0
+	l.dirty = false
+	l.lastErrorFlush = time.Time{}
 	return nil
 }
 

@@ -2,12 +2,13 @@ package monitor
 
 import (
 	"fmt"
-	"github.com/ovh-buy/server/internal/price"
+	"maps"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/ovh-buy/server/internal/app"
+	"github.com/ovh-buy/server/internal/price"
 )
 
 // Monitor 服务器补货监控器
@@ -215,13 +216,15 @@ func (s *Subscription) statusSnapshot() map[string]string {
 	return out
 }
 
-func (s *Subscription) replaceLastStatus(m map[string]string) {
+func (s *Subscription) replaceLastStatus(m map[string]string) bool {
 	if m == nil {
 		m = map[string]string{}
 	}
 	s.mu.Lock()
+	defer s.mu.Unlock()
+	changed := !maps.Equal(s.LastStatus, m)
 	s.LastStatus = m
-	s.mu.Unlock()
+	return changed
 }
 
 // appendHistory 追加历史并就地裁剪到 maxSize 条(旧的先丢)。

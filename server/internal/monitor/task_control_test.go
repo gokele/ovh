@@ -120,3 +120,49 @@ func TestFastMonitorIntervalKeepsDefault(t *testing.T) {
 		t.Fatal("incorrect monitor interval contract", monitor.CheckInterval())
 	}
 }
+
+func TestPendingMonitorWritesWithoutStockChanges(t *testing.T) {
+	m := renderTestMonitor(t)
+	servers := []map[string]interface{}{{"planCode": "plan"}}
+	m.CheckNewServers(servers)
+	if !m.dirty.Swap(false) {
+		t.Fatal("initial server list must be saved")
+	}
+	m.CheckNewServers(servers)
+	if m.dirty.Load() {
+		t.Fatal("unchanged server list requested a rewrite")
+	}
+
+	m.AddSubscription("plan", nil, false, false, "", nil, nil, true, 1, "account", false, nil, "")
+	if m.ClearAccountRefs("account") != 1 || !m.dirty.Load() {
+		t.Fatal("disabling automatic orders after account removal must be saved")
+	}
+}
+
+func TestFailedPauseSaveRetriesWithoutStockChanges(t *testing.T) {
+	m := renderTestMonitor(t)
+	m.AddSubscription("plan", nil, false, false, "", nil, nil, false, 1, "", false, nil, "")
+	if err := m.SaveToDB(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.SetPaused("plan", nil, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.state.DB.Exec(`CREATE TRIGGER fail_save BEFORE INSERT ON monitor_subscriptions
+		BEGIN SELECT RAISE(ABORT, 'temporary failure'); END`); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.SaveToDB(); err == nil || !m.dirty.Load() {
+		t.Fatal("failed save must request a retry")
+	}
+	if _, err := m.state.DB.Exec("DROP TRIGGER fail_save"); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.SaveToDB(); err != nil || m.dirty.Load() {
+		t.Fatal("retry did not complete", err)
+	}
+	subs, err := m.state.DB.ListMonitorSubscriptions()
+	if err != nil || len(subs) != 1 || !subs[0].Paused {
+		t.Fatal("pause was not persisted", err)
+	}
+}

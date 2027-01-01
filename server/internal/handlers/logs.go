@@ -11,7 +11,6 @@ import (
 // GetLogs GET /api/logs
 func GetLogs(state *app.State) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		state.Logger.Flush()
 		c.JSON(http.StatusOK, state.Logger.Snapshot())
 	}
 }
@@ -19,7 +18,10 @@ func GetLogs(state *app.State) gin.HandlerFunc {
 // FlushLogs POST /api/logs/flush
 func FlushLogs(state *app.State) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		state.Logger.Flush()
+		if err := state.Logger.Flush(); err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"status": "error", "message": err.Error()})
+			return
+		}
 		c.JSON(http.StatusOK, gin.H{"status": "success", "message": "日志已刷新", "code": "ECEA0FB83"})
 	}
 }

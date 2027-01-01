@@ -142,7 +142,7 @@ func GetInternal(state *app.State, accountID, planCode, datacenter string, optio
 	}
 	subsidiary := orderSubsidiary(state, acc)
 
-	state.Logger.Info(fmt.Sprintf("查询 %s 的配置价格，数据中心: %s (原始: %s), 选项: %v",
+	state.Logger.Debug(fmt.Sprintf("查询 %s 的配置价格，数据中心: %s (原始: %s), 选项: %v",
 		planCode, apiDC, datacenter, options), "price")
 
 	cartID := ""
@@ -265,7 +265,7 @@ func GetInternal(state *app.State, accountID, planCode, datacenter string, optio
 		}
 	}
 	if region == "" {
-		state.Logger.Info(fmt.Sprintf("%s@%s 无需 region 配置(来源: %s)", planCode, apiDC, regionSrc), "price")
+		state.Logger.Debug(fmt.Sprintf("%s@%s 无需 region 配置(来源: %s)", planCode, apiDC, regionSrc), "price")
 	} else {
 		state.Logger.Debug(fmt.Sprintf("%s@%s 的 region = %s(来源: %s)", planCode, apiDC, region, regionSrc), "price")
 	}
@@ -326,7 +326,7 @@ func GetInternal(state *app.State, accountID, planCode, datacenter string, optio
 			// 抢购却能下单 —— 后缀越长的美区越容易踩。
 			matched, matchedPC, tier := catalog.MatchEcoOption(availableOpts, wanted)
 			if matched != nil && matchedPC != wanted {
-				state.Logger.Info("硬件选项 "+wanted+" 按「"+tier+"」匹配到 Eco 选项 "+matchedPC, "price")
+				state.Logger.Debug("硬件选项 "+wanted+" 按「"+tier+"」匹配到 Eco 选项 "+matchedPC, "price")
 			}
 			if matched == nil {
 				state.Logger.Error("硬件选项 "+wanted+" 不在 OVH 可用选项列表中", "price")
@@ -354,7 +354,7 @@ func GetInternal(state *app.State, accountID, planCode, datacenter string, optio
 			addedPlanCodes = append(addedPlanCodes, matchedPC)
 			state.Logger.Debug("成功添加选项: "+matchedPC, "price")
 		}
-		state.Logger.Info(fmt.Sprintf("共添加 %d 个选项: %v", len(addedPlanCodes), addedPlanCodes), "price")
+		state.Logger.Debug(fmt.Sprintf("共添加 %d 个选项: %v", len(addedPlanCodes), addedPlanCodes), "price")
 	}
 
 	// 5. 绑定购物车。schema 里 POST /order/cart/{cartId}/assign 只有 path 参数、没有 body,
@@ -451,9 +451,7 @@ func GetInternal(state *app.State, accountID, planCode, datacenter string, optio
 
 	splitRecurringAndSetup(priceInfo, cartSummary)
 
-	withTaxStr := fmt.Sprintf("%v", priceInfo.Prices["withTax"])
-	currencyStr := fmt.Sprintf("%v", priceInfo.Prices["currencyCode"])
-	state.Logger.Info(fmt.Sprintf("价格查询成功: 总价含税=%s %s", withTaxStr, currencyStr), "price")
+	state.Logger.Debug(fmt.Sprintf("价格查询成功: 总价含税=%v %v", priceInfo.Prices["withTax"], priceInfo.Prices["currencyCode"]), "price")
 
 	if degraded {
 		state.Logger.Warn("询价结果降级（购物车未完全配置成功）: "+degradedReason, "price")

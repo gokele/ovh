@@ -151,7 +151,7 @@ func (m *Monitor) LoadFromDB() {
 }
 
 // SaveToDB 把订阅 + known_servers 写回 SQLite
-func (m *Monitor) SaveToDB() error {
+func (m *Monitor) SaveToDB() (err error) {
 	// 保存串行化:和 app.State.Save* 同一个问题 —— "拍快照 → 全表覆盖",
 	// 两个并发保存里晚拍快照的可能先落库,新数据被旧快照整表覆盖。
 	// 实测 60 条订阅并发保存,库里只剩 9~17 条。
@@ -162,6 +162,13 @@ func (m *Monitor) SaveToDB() error {
 	}
 	m.saveMu.Lock()
 	defer m.saveMu.Unlock()
+	// 手动暂停等操作也可能写库失败。快照前清标记，保留并发变化和失败重试。
+	m.dirty.Store(false)
+	defer func() {
+		if err != nil {
+			m.dirty.Store(true)
+		}
+	}()
 	m.subsMu.Lock()
 	subs := make([]types.Subscription, 0, len(m.subscriptions))
 	for _, s := range m.subscriptions {
