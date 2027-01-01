@@ -35,7 +35,7 @@ jobs:
 
     steps:
       - name: 取出代码
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           # 手动触发且填了 tag 就构建那个 tag，否则构建触发这次的 ref
           ref: ${{ inputs.tag || github.ref }}
